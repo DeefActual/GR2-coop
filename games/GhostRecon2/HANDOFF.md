@@ -1818,3 +1818,8 @@ Audio:
   the row's end sets / clears bit 2 of point (0, row) (0x26CDD6..); column marks after it from the near bit into
   point (col, 0) (0x26CE16..). Next log: each visible on-screen near cell in an unmarked line (cell, flags, the mark
   point's flags now and as captured, the window).
+
+## Co-op: Network section in the F10 menu (2026-12-02, untested)
+- F10 → Recomp Settings → Network: `Join IP` (edits `join_ip`) and `Your Address` (LAN IP + bound UDP ports from
+  `app::NetStatus()` in `runtime/xdk/xnet.cpp`, empty until XNet is first used). Details and test steps in
+  `docs/COOP_PLAN.md`.

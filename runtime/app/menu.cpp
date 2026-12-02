@@ -168,6 +168,48 @@ int Stepper(const char* label, const std::string& value, const char* hint) {
     return step;
 }
 
+// a row with a text box where the stepper's value would be: typed into, kept in the copy as the other rows are
+void TextRow(const char* label, std::string& value, size_t max, const char* placeholder, const char* hint) {
+    ImGui::PushID(label);
+    float w = ImGui::GetContentRegionAvail().x, h = RowHeight();
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    Text(dl, {p.x + Em() * 0.15f, p.y + (h - Em()) * 0.5f}, kText, Upper(label));
+    HelpMark(label, hint, {p.x + Em() * 0.15f, p.y}, h);
+    float box_h = std::round(h * 0.84f), left = p.x + w * 0.665f, right = p.x + w - Em() * 0.15f;
+    ImGui::SetCursorScreenPos({left, p.y + (h - box_h) * 0.5f});
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {Em() * 0.4f, (box_h - Em()) * 0.5f});
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImGui::ColorConvertU32ToFloat4(kSlot));
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImGui::ColorConvertU32ToFloat4(kSlotOn));
+    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImGui::ColorConvertU32ToFloat4(kSlotOn));
+    ImGui::SetNextItemWidth(right - left);
+    char buf[256];
+    std::snprintf(buf, std::min(sizeof(buf), max + 1), "%s", value.c_str());
+    if (ImGui::InputTextWithHint("##text", placeholder, buf, std::min(sizeof(buf), max + 1),
+                                 ImGuiInputTextFlags_CharsNoBlank))
+        value = buf;
+    if (ImGui::IsItemHovered() || ImGui::IsItemFocused() || ImGui::IsItemActive()) g_hint = hint;
+    ImGui::PopStyleColor(3);
+    ImGui::PopStyleVar();
+    ImGui::SetCursorScreenPos(p);
+    ImGui::Dummy({w, h});
+    ImGui::PopID();
+}
+
+// a row with text in place of a value, nothing to change
+void InfoRow(const char* label, const std::string& value, const char* hint) {
+    ImGui::PushID(label);
+    float w = ImGui::GetContentRegionAvail().x, h = RowHeight();
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    ImGui::Selectable("##row", false, ImGuiSelectableFlags_None, {w, h});
+    if (ImGui::IsItemHovered() || ImGui::IsItemFocused()) g_hint = hint;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    Text(dl, {p.x + Em() * 0.15f, p.y + (h - Em()) * 0.5f}, kText, Upper(label));
+    HelpMark(label, hint, {p.x + Em() * 0.15f, p.y}, h);
+    CenteredText(dl, {p.x + w * 0.665f, p.y}, {p.x + w - Em() * 0.15f, p.y + h}, kText, value);
+    ImGui::PopID();
+}
+
 // steps through choices, at the ends it stops; true when the value changed
 bool Cycle(const char* label, uint32_t& value, const std::vector<Choice>& choices, const char* hint) {
     size_t at = 0;
@@ -413,6 +455,16 @@ void DrawRecomp() {
         ImGui::PopID();
     }
 
+    // co-op over the internet: System Link with the search also sent to the host's address (xnet.cpp)
+    Section("Network");
+    TextRow("Join IP", s.join_ip, 63, "LAN only",
+            "Joining a friend's System Link game over the internet: their public IP address or host name, then "
+            "Apply and look for games in System Link. Leave empty when hosting or on a LAN.");
+    std::string status = NetStatus();
+    InfoRow("Your Address", status.empty() ? "Opens with System Link" : status,
+            "Hosting over the internet: forward these UDP ports on your router to this PC's address, and give your "
+            "friend your public IP address (search \"what is my IP\").");
+
     // only with developer_mode = true in settings.toml: aids for testing, never shown to players
     if (s.developer_mode) {
         Section("Developer");
@@ -635,7 +687,7 @@ void DrawMenu(double fps) {
     if (!open) return;
     Style();
     FinishBinding();
-    if (g_bind_row < 0) {  // tabs: Ctrl+Tab, Q and E, a controller's shoulders
+    if (g_bind_row < 0 && !io.WantTextInput) {  // tabs: Ctrl+Tab, Q and E, a controller's shoulders; not while typing
         int dir = 0;
         if (ImGui::IsKeyPressed(ImGuiKey_Q) || ImGui::IsKeyPressed(ImGuiKey_GamepadL1)) dir = -1;
         if (ImGui::IsKeyPressed(ImGuiKey_E) || ImGui::IsKeyPressed(ImGuiKey_GamepadR1)) dir = 1;

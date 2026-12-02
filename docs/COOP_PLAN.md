@@ -13,7 +13,8 @@ easy to use.
   (`XNetStartup`, `XNetGetTitleXnAddr`, `XNetXnAddrToInAddr`, keys, DNS).
 - Not found (0, traps if called): `accept listen recv send getsockname getsockopt WSARecvFrom`. Probably not
   linked (System Link is UDP), but **any trap in the log during a session names one to find in Ghidra**.
-- `join_ip` is only in `settings.toml`, no menu UI. Never tested in GR2 (HANDOFF.md has no System Link entries).
+- `join_ip` was only in `settings.toml`; now also in the F10 menu (see log). Never tested in GR2 (HANDOFF.md has no
+  System Link entries).
 
 ## Phase 1 — Does System Link work at all? (local)
 1. Build, run `games\GhostRecon2\run_coop_test.bat` (two instances, verbose logs).
@@ -30,7 +31,8 @@ easy to use.
   mismatched settings between peers (graphics options must not change sim state).
 
 ## Phase 3 — Easy to use
-- Menu UI: "Host" / "Join IP" field / show my IP & port, in the ImGui overlay (`runtime/app/menu.cpp`).
+- ~~Menu UI: "Join IP" field / show my IP & port~~ done (untested): F10 → Recomp Settings → Network. Still to do:
+  show the public IP (needs an outside lookup; for now the hint says to search "what is my IP").
 - Version/handshake check so mismatched builds refuse to join instead of desyncing.
 - No port forwarding: UDP hole punching via a tiny rendezvous server, or a relay fallback. Simplest
   zero-code option meanwhile: both players on Tailscale/ZeroTier, join by the virtual LAN IP.
@@ -38,3 +40,9 @@ easy to use.
 
 ## Status / log
 - 2026-12-02: plan written. Nothing tested yet.
+- 2026-12-02: F10 menu → Recomp Settings → **Network**: `Join IP` text box (the same `join_ip` setting, takes hold
+  on Apply, re-resolved live by `JoinAddress()` in `xnet.cpp`) and `Your Address` (LAN IP + the UDP ports the game
+  bound, from `app::NetStatus()`; reads "Opens with System Link" until the game first touches the network, so single
+  player never starts Winsock). Q/E tab switching is off while typing. Syntax-checked only (MinGW), not built or run.
+  **To test:** build, open F10, check the section draws; enter System Link, check the ports show; type an IP, Apply,
+  check the log shows `xnet: join <ip> -> <ip>`.

@@ -73,6 +73,7 @@ uint32_t g_next_socket = 0x100;
 std::vector<PendingRecv> g_pending;
 
 std::once_flag g_init;
+std::atomic<bool> g_started{false};  // Init done: g_local is set
 int g_instance = 0;
 uint32_t g_local = 0;  // network order
 std::array<uint8_t, 8> g_kid{};
@@ -154,6 +155,7 @@ void Init() {
         g_local = g_instance ? htonl(0x7F000000u | uint32_t(g_instance)) : PrimaryAddress();
         LOGI("xnet: %s address %s", g_instance ? "loopback instance" : "LAN", Ip(g_local).c_str());
         std::thread(Pump).detach();
+        g_started = true;
     });
 }
 
@@ -361,6 +363,23 @@ void CloseSockets() {
 }
 
 }  // namespace xnet
+
+// the overlay's Network line: what a friend joining over the internet needs forwarded (and the LAN address to
+// forward it to). Never starts the network itself, so single player stays as it was
+std::string app::NetStatus() {
+    if (!g_started.load()) return "";
+    std::vector<uint16_t> ports;
+    {
+        std::lock_guard<std::mutex> lock(g_lock);
+        for (auto& [id, socket] : g_sockets)
+            if (socket.udp && socket.port) ports.push_back(ntohs(socket.port));
+    }
+    std::sort(ports.begin(), ports.end());
+    ports.erase(std::unique(ports.begin(), ports.end()), ports.end());
+    std::string out = Ip(g_local);
+    for (size_t i = 0; i < ports.size(); i++) out += (i ? ", " : "  UDP ") + std::to_string(ports[i]);
+    return out;
+}
 
 HLE_STDCALL(XNetStartup, 1) {
     Init();
