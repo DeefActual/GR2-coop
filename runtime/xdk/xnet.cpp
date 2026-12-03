@@ -269,6 +269,9 @@ int SendOnce(SOCKET s, const uint8_t* data, int len, const sockaddr_in* to) {
 }
 
 int Send(uint32_t sock, SOCKET s, const uint8_t* data, int len, const sockaddr_in* to) {
+    // past ~1400 bytes a datagram is split into IP fragments on most internet paths, and many NATs drop those:
+    // fine on a LAN, lost packets online
+    if (len > 1400) LOG_FIRST(5, "xnet: %d byte datagram to %s, may be fragmented online", len, to ? Addr(*to).c_str() : "peer");
     int n = SendOnce(s, data, len, to);
     if (n < 0) LOG_FIRST(20, "xnet: send %X failed (%d)", sock, WSAGetLastError());
     return n;

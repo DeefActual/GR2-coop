@@ -35,7 +35,7 @@ easy to use.
   show the public IP (needs an outside lookup; for now the hint says to search "what is my IP").
 - Version/handshake check so mismatched builds refuse to join instead of desyncing.
 - No port forwarding: UDP hole punching via a tiny rendezvous server, or a relay fallback. Simplest
-  zero-code option meanwhile: both players on Tailscale/ZeroTier, join by the virtual LAN IP.
+  zero-code option meanwhile: both players on **Tailscale**, join by the host's Tailscale IP (see review below).
 - Optional: more than 2 players (the NAT mapping in `xnet.cpp` assumes one peer).
 
 ## Status / log
@@ -46,3 +46,15 @@ easy to use.
   player never starts Winsock). Q/E tab switching is off while typing. Syntax-checked only (MinGW), not built or run.
   **To test:** build, open F10, check the section draws; enter System Link, check the ports show; type an IP, Apply,
   check the log shows `xnet: join <ip> -> <ip>`.
+- 2026-12-03: read-through of `xnet.cpp` for internet play (no test yet):
+  - **VPNs:** the private-address mapping (XNADDRs hold LAN IPs; `XNetXnAddrToInAddr` swaps a foreign private one
+    for the join address / last public sender) only triggers on non-private peers. Tailscale (100.64.0.0/10, not in
+    `Private()`) therefore works; **ZeroTier on 10.x / 172.16.x / 192.168.x does not**: the client maps the host to
+    its home LAN IP, and the host never learns the client's ZeroTier address. Hamachi (25.x) / Radmin (26.x) should
+    work like Tailscale. Possible fix: treat a private peer that routes through a non-primary adapter
+    (`GetBestInterface`) as foreign. Not done.
+  - **NAT port map** is keyed (peer, our bound port) and looked up with (dest, dest port): correct only when both
+    sides use the same port (System Link normally binds a fixed port, e.g. 3074). Check the `bind` lines on both.
+  - **Fragmentation:** datagrams over 1400 bytes now log once (`may be fragmented online`); if they show, packet
+    loss online is likely from that.
+  - **Your Address** shows the LAN IP; a Tailscale host gives the friend its Tailscale IP instead.
